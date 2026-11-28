@@ -61,6 +61,8 @@ coverage.xml
 /nbdist/
 /dist/
 /build/
+build/
+/.nb-gradle/
 !**/src/main/**/build/
 !**/src/test/**/build/
 
