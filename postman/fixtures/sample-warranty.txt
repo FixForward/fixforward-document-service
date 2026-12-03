@@ -1,0 +1,17 @@
+FIXFORWARD K3.15 TEST DOCUMENT
+TEST FIXTURE ID: FF-K3-15-WARRANTY-001
+DOCUMENT TYPE: WARRANTY
+BRAND: FixForward
+PRODUCT CATEGORY: Laptop
+MODEL NUMBER: FF-LAPTOP-15
+SERIAL NUMBER: FF-K315-SERIAL-0001
+PURCHASE DATE: 2026-07-15
+PURCHASE PRICE: 89999.00
+CURRENCY: INR
+WARRANTY PERIOD: 24 months
+WARRANTY START DATE: 2026-07-15
+WARRANTY END DATE: 2028-07-14
+COVERAGE DETAILS: Manufacturing defects and hardware faults
+EXCLUSIONS: Physical damage and liquid damage
+WARRANTY TERMS: Service is subject to inspection and proof of purchase.
+NOTE: Synthetic fixture for local API testing only. No real customer or purchase data.

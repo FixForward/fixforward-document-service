@@ -1,0 +1,910 @@
+{
+  "info": {
+    "_postman_id": "b5f718e1-40e5-4c3f-9cb4-315015000315",
+    "name": "FixForward - Document Service - K3.15 API Tests",
+    "description": "Postman verification collection for K3.15. Uses real Document Service routes verified against the repository. Select the supplied fixture files in the upload requests; set jwt in the imported local environment. AI extraction requests require AI Service to be running.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{jwt}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080",
+      "type": "string"
+    },
+    {
+      "key": "jwt",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "otherUserJwt",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "invoiceDocumentId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "warrantyDocumentId",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "00 - Health and Authentication",
+      "item": [
+        {
+          "name": "Health - actuator readiness",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/actuator/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "actuator",
+                "health"
+              ]
+            },
+            "description": "Public health endpoint. Does not require a JWT.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "const body = pm.response.json();",
+                  "pm.test('Health status is UP', function () { pm.expect(body.status).to.eql('UP'); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "01 - Invoice Upload and Retrieval",
+      "item": [
+        {
+          "name": "Upload - invoice TXT fixture",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/documents",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "documents"
+              ]
+            },
+            "description": "Select fixtures/sample-invoice.txt in the file field. API fields: file (required), documentType=INVOICE, productId (optional). Expected: 201 Created.",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "",
+                  "description": "Choose fixtures/sample-invoice.txt from the extracted package."
+                },
+                {
+                  "key": "documentType",
+                  "value": "INVOICE",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201 Created', function () { pm.response.to.have.status(201); });",
+                  "const body = pm.response.json();",
+                  "pm.test('Response contains document ID', function () { pm.expect(body.id).to.be.a('string'); });",
+                  "pm.test('Document type is INVOICE', function () { pm.expect(body.documentType).to.eql('INVOICE'); });",
+                  "pm.test('Upload is completed', function () { pm.expect(body.uploadStatus).to.eql('COMPLETED'); });",
+                  "pm.environment.set('invoiceDocumentId', body.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Retrieve - invoice metadata",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/documents/{{invoiceDocumentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "documents",
+                "{{invoiceDocumentId}}"
+              ]
+            },
+            "description": "Uses the invoiceDocumentId saved by the upload request. Expected: 200 OK."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', function () { pm.response.to.have.status(200); });",
+                  "const body = pm.response.json();",
+                  "pm.test('Metadata refers to the uploaded invoice', function () { pm.expect(body.id).to.eql(pm.environment.get('invoiceDocumentId')); pm.expect(body.documentType).to.eql('INVOICE'); pm.expect(body.uploadStatus).to.eql('COMPLETED'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Retrieve - download invoice binary",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/documents/{{invoiceDocumentId}}/download",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "documents",
+                "{{invoiceDocumentId}}",
+                "download"
+              ]
+            },
+            "description": "Downloads the private object for the authenticated owner. Expected: 200 OK with attachment headers."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Attachment header is returned', function () { pm.expect(pm.response.headers.get('Content-Disposition')).to.include('attachment'); });",
+                  "pm.test('Content-Type is returned', function () { pm.expect(pm.response.headers.get('Content-Type')).to.be.a('string').and.not.empty; });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02 - Invoice OCR, AI Extraction and Confirmation",
+      "item": [
+        {
+          "name": "OCR - extract invoice text",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/documents/{{invoiceDocumentId}}/extract-text",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "documents",
+                "{{invoiceDocumentId}}",
+                "extract-text"
+              ]
+            },
+            "description": "Run after invoice upload. TXT fixtures are read directly, so this request validates the OCR/extraction API flow without requiring an image OCR engine. Expected: 200 OK."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', function () { pm.response.to.have.status(200); });",
+                  "const body = pm.response.json();",
+                  "pm.test('OCR completed', function () { pm.expect(body.ocrStatus).to.eql('COMPLETED'); });",
+                  "pm.test('Invoice fixture text was extracted', function () { pm.expect(body.extractedText).to.include('FF-K3-15-INVOICE-001'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "AI - structured extraction for invoice",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/documents/{{invoiceDocumentId}}/extract-structured",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "documents",
+                "{{invoiceDocumentId}}",
+                "extract-structured"
+              ]
+            },
+            "description": "Requires AI Service to be running and configured in Document Service. Run only after successful invoice OCR. Expected: 200 OK and AWAITING_CONFIRMATION."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', function () { pm.response.to.have.status(200); });",
+                  "const body = pm.response.json();",
+                  "pm.test('Document is awaiting customer confirmation', function () { pm.expect(body.extractionStatus).to.eql('AWAITING_CONFIRMATION'); });",
+                  "pm.test('Structured fields object is returned', function () { pm.expect(body.fields).to.be.an('object'); pm.expect(body.schemaVersion).to.be.a('string').and.not.empty; });",
+                  "pm.environment.set('invoiceExtractionReady', 'true');"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Validation - invalid invoice confirmation returns 400",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/documents/{{invoiceDocumentId}}/confirm-extraction",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "documents",
+                "{{invoiceDocumentId}}",
+                "confirm-extraction"
+              ]
+            },
+            "description": "Run after invoice structured extraction and before the successful confirmation. The invalid ISO date is expected to be rejected without confirming the document.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fields\": {\n    \"brand\": \"FixForward\",\n    \"productCategory\": \"Laptop\",\n    \"modelNumber\": \"FF-LAPTOP-15\",\n    \"serialNumber\": \"FF-K315-SERIAL-0001\",\n    \"purchaseDate\": \"2026-13-40\",\n    \"purchasePrice\": \"89999.00\",\n    \"currency\": \"INR\",\n    \"warrantyPeriodMonths\": 24,\n    \"warrantyStartDate\": \"2026-07-15\",\n    \"warrantyEndDate\": \"2028-07-14\",\n    \"coverageDetails\": \"Manufacturing defects\",\n    \"exclusions\": \"Physical damage\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Invalid customer data returns HTTP 400', function () { pm.response.to.have.status(400); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Confirmation - confirm invoice extraction",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/documents/{{invoiceDocumentId}}/confirm-extraction",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "documents",
+                "{{invoiceDocumentId}}",
+                "confirm-extraction"
+              ]
+            },
+            "description": "Run after structured extraction. Customer-approved fields are supplied in the fields object. Expected: 200 OK and CONFIRMED.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fields\": {\n    \"brand\": \"FixForward\",\n    \"productCategory\": \"Laptop\",\n    \"modelNumber\": \"FF-LAPTOP-15\",\n    \"serialNumber\": \"FF-K315-SERIAL-0001\",\n    \"purchaseDate\": \"2026-07-15\",\n    \"purchasePrice\": \"89999.00\",\n    \"currency\": \"INR\",\n    \"warrantyPeriodMonths\": 24,\n    \"warrantyStartDate\": \"2026-07-15\",\n    \"warrantyEndDate\": \"2028-07-14\",\n    \"coverageDetails\": \"Manufacturing defects and hardware faults\",\n    \"exclusions\": \"Physical damage and liquid damage\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', function () { pm.response.to.have.status(200); });",
+                  "const body = pm.response.json();",
+                  "pm.test('Customer confirmation is persisted', function () { pm.expect(body.extractionStatus).to.eql('CONFIRMED'); pm.expect(body.documentId).to.eql(pm.environment.get('invoiceDocumentId')); pm.expect(body.confirmedAt).to.be.a('string').and.not.empty; });",
+                  "pm.test('Customer-approved fields are returned', function () { pm.expect(body.fields.brand).to.eql('FixForward'); pm.expect(body.fields.currency).to.eql('INR'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Confirmation - repeated invoice confirmation returns 409",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/documents/{{invoiceDocumentId}}/confirm-extraction",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "documents",
+                "{{invoiceDocumentId}}",
+                "confirm-extraction"
+              ]
+            },
+            "description": "Run only after successful invoice confirmation. Expected: 409 Conflict because the document is already CONFIRMED.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fields\": {\n    \"brand\": \"FixForward\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Repeated confirmation returns HTTP 409', function () { pm.response.to.have.status(409); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Retrieve - invoice metadata shows CONFIRMED",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/documents/{{invoiceDocumentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "documents",
+                "{{invoiceDocumentId}}"
+              ]
+            },
+            "description": "Verifies the metadata reflects the confirmed extraction state. Expected: 200 OK."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', function () { pm.response.to.have.status(200); });",
+                  "const body = pm.response.json();",
+                  "pm.test('Extraction status is CONFIRMED', function () { pm.expect(body.extractionStatus).to.eql('CONFIRMED'); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03 - Warranty Upload, OCR, AI Extraction and Confirmation",
+      "item": [
+        {
+          "name": "Upload - warranty TXT fixture",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/documents",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "documents"
+              ]
+            },
+            "description": "Select fixtures/sample-warranty.txt in the file field. Expected: 201 Created.",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "",
+                  "description": "Choose fixtures/sample-warranty.txt from the extracted package."
+                },
+                {
+                  "key": "documentType",
+                  "value": "WARRANTY",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 201 Created', function () { pm.response.to.have.status(201); });",
+                  "const body = pm.response.json();",
+                  "pm.test('Response contains warranty document ID', function () { pm.expect(body.id).to.be.a('string'); pm.expect(body.documentType).to.eql('WARRANTY'); pm.expect(body.uploadStatus).to.eql('COMPLETED'); });",
+                  "pm.environment.set('warrantyDocumentId', body.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "OCR - extract warranty text",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/documents/{{warrantyDocumentId}}/extract-warranty-text",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "documents",
+                "{{warrantyDocumentId}}",
+                "extract-warranty-text"
+              ]
+            },
+            "description": "Run after warranty upload. Expected: 200 OK and a non-empty warrantyText field."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', function () { pm.response.to.have.status(200); });",
+                  "const body = pm.response.json();",
+                  "pm.test('Warranty OCR completed', function () { pm.expect(body.ocrStatus).to.eql('COMPLETED'); pm.expect(body.documentType).to.eql('WARRANTY'); });",
+                  "pm.test('Warranty fixture text was extracted', function () { pm.expect(body.warrantyText).to.include('FF-K3-15-WARRANTY-001'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "AI - structured extraction for warranty",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/documents/{{warrantyDocumentId}}/extract-structured",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "documents",
+                "{{warrantyDocumentId}}",
+                "extract-structured"
+              ]
+            },
+            "description": "Requires AI Service. Run only after warranty OCR succeeds. Expected: 200 OK and AWAITING_CONFIRMATION."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', function () { pm.response.to.have.status(200); });",
+                  "const body = pm.response.json();",
+                  "pm.test('Warranty is awaiting customer confirmation', function () { pm.expect(body.documentType).to.eql('WARRANTY'); pm.expect(body.extractionStatus).to.eql('AWAITING_CONFIRMATION'); });",
+                  "pm.test('Structured fields object is returned', function () { pm.expect(body.fields).to.be.an('object'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Confirmation - confirm warranty extraction",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/documents/{{warrantyDocumentId}}/confirm-extraction",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "documents",
+                "{{warrantyDocumentId}}",
+                "confirm-extraction"
+              ]
+            },
+            "description": "Run after successful warranty structured extraction. Expected: 200 OK and CONFIRMED.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fields\": {\n    \"brand\": \"FixForward\",\n    \"productCategory\": \"Laptop\",\n    \"modelNumber\": \"FF-LAPTOP-15\",\n    \"serialNumber\": \"FF-K315-SERIAL-0001\",\n    \"purchaseDate\": \"2026-07-15\",\n    \"purchasePrice\": \"89999.00\",\n    \"currency\": \"INR\",\n    \"warrantyPeriodMonths\": 24,\n    \"warrantyStartDate\": \"2026-07-15\",\n    \"warrantyEndDate\": \"2028-07-14\",\n    \"coverageDetails\": \"Manufacturing defects and hardware faults\",\n    \"exclusions\": \"Physical damage and liquid damage\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200 OK', function () { pm.response.to.have.status(200); });",
+                  "const body = pm.response.json();",
+                  "pm.test('Warranty customer confirmation is persisted', function () { pm.expect(body.documentType).to.eql('WARRANTY'); pm.expect(body.extractionStatus).to.eql('CONFIRMED'); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "04 - Authorization and Validation",
+      "item": [
+        {
+          "name": "Authentication - metadata request without JWT returns 401",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/documents/{{invoiceDocumentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "documents",
+                "{{invoiceDocumentId}}"
+              ]
+            },
+            "description": "Run after the invoice upload has populated invoiceDocumentId. This verifies protected endpoints reject missing authentication.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Missing JWT is rejected with HTTP 401', function () { pm.response.to.have.status(401); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Authorization - unknown document ID returns 404",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/documents/00000000-0000-0000-0000-000000000000",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "documents",
+                "00000000-0000-0000-0000-000000000000"
+              ]
+            },
+            "description": "Authenticated request for a syntactically valid but absent document UUID. Expected: 404 Not Found."
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Unknown document returns HTTP 404', function () { pm.response.to.have.status(404); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Authorization - other customer's invoice returns 404",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/documents/{{invoiceDocumentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "documents",
+                "{{invoiceDocumentId}}"
+              ]
+            },
+            "description": "Optional: set otherUserJwt to a valid JWT for a different test customer, then run. Owner-scoped lookups intentionally return 404 for another customer's document.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{otherUserJwt}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const token = pm.environment.get('otherUserJwt');",
+                  "if (!token || !token.trim()) { console.warn('SKIPPED: set otherUserJwt to a valid JWT for a different test customer.'); pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Another customer cannot retrieve this document (404)', function () { pm.response.to.have.status(404); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Validation - unsupported DOCX upload returns 400",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/documents",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "documents"
+              ]
+            },
+            "description": "Select fixtures/unsupported-document.docx for file. documentType=OTHER. Expected: 400 Bad Request because DOCX is not an allowed extension.",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "",
+                  "description": "Choose fixtures/unsupported-document.docx."
+                },
+                {
+                  "key": "documentType",
+                  "value": "OTHER",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Unsupported file extension returns HTTP 400', function () { pm.response.to.have.status(400); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Validation - PDF with incorrect file signature returns 400",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/documents",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "documents"
+              ]
+            },
+            "description": "Select fixtures/invalid-signature.pdf for file. Expected: 400 Bad Request because the bytes do not begin with the PDF signature.",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "",
+                  "description": "Choose fixtures/invalid-signature.pdf."
+                },
+                {
+                  "key": "documentType",
+                  "value": "INVOICE",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Mismatched PDF signature returns HTTP 400', function () { pm.response.to.have.status(400); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Validation - oversized PDF returns 413",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/documents",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "documents"
+              ]
+            },
+            "description": "Select fixtures/oversized-invoice.pdf. The PDF fixture is 25 MiB + 1 byte; configured PDF maximum is 25 MiB. Expected: 413 Payload Too Large.",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "",
+                  "description": "Choose fixtures/oversized-invoice.pdf (25 MiB + 1 byte)."
+                },
+                {
+                  "key": "documentType",
+                  "value": "INVOICE",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('File over configured limit returns HTTP 413', function () { pm.response.to.have.status(413); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
