@@ -1,107 +1,283 @@
-# fixforward-document-service
-Document management microservice for FixForward, responsible for document metadata, private file storage, upload and download APIs, file validation, document authorization, OCR coordination and AI-assisted document extraction workflows.
+# FixForward Document Service
 
-<!-- K3.12 AI DOCUMENT EXTRACTION -->
-## K3.12 AI-assisted invoice and warranty extraction
+Document management microservice for FixForward. It provides authenticated document upload and retrieval, private S3-compatible storage, file validation, invoice and warranty text extraction, AI-assisted structured extraction, and customer confirmation of extracted information.
 
-- Customer endpoint: `POST /api/v1/documents/{documentId}/extract-structured`.
-- Document Service derives the owner ID from the authenticated customer JWT and loads the document by `(documentId, ownerId)` before any AI call.
-- Only completed INVOICE/WARRANTY uploads with completed, non-blank OCR text can be submitted.
-- Internal request: `POST /api/v1/document-extractions` on AI Service with `documentId`, `documentType`, and stored `extractedText`.
-- Local-development service authentication: `X-Service-Token` via `AI_SERVICE_SHARED_TOKEN`; this is not the production service-to-service authentication contract. The customer JWT is never forwarded.
-- The AI response is checked again for ID/type/schema, confidence, formats, and evidence grounded in the original OCR text.
-- Valid results are stored in `documents.structured_extraction_json`; original `extracted_text` is retained and `extraction_status` becomes `AWAITING_CONFIRMATION` only after persistence.
-- Provider failures or invalid responses do not persist partial structured data. AI output is not verified Product Passport information; customer confirmation is a separate follow-on task (K3.13 in the Individual Development Plan; K3.15 in the project roadmap).
+## Technology stack
 
-
-<!-- K3.13 CUSTOMER CONFIRMATION -->
-## K3.13 Customer confirmation of extracted information
-
-### Endpoint
-
-`POST /api/v1/documents/{documentId}/confirm-extraction`
-
-Allows an authenticated customer to review, correct and confirm structured information extracted from an invoice or warranty document.
-
-### Authentication and ownership
-
-- Requires an authenticated customer JWT.
-- Document ownership is derived from the verified JWT `userId` claim.
-- The request body cannot supply or override the owner ID.
-- Documents are loaded using both document ID and authenticated owner ID.
-- A document belonging to another customer returns 404.
-
-### Preconditions
-
-- Supported types: `INVOICE` and `WARRANTY`.
-- Extraction status must be `AWAITING_CONFIRMATION`.
-- Structured AI extraction must exist.
-- Successful confirmation changes the status to `CONFIRMED`.
-- Repeated or competing confirmations are rejected.
-
-### Customer-approved fields
-
-The request contains a `fields` object with twelve fields:
-
-| Field | Type |
+| Component | Technology |
 |---|---|
-| brand | String |
-| productCategory | String |
-| modelNumber | String |
-| serialNumber | String |
-| purchaseDate | ISO date string |
-| purchasePrice | Decimal string |
-| currency | Three-letter uppercase code |
-| warrantyPeriodMonths | Integer |
-| warrantyStartDate | ISO date string |
-| warrantyEndDate | ISO date string |
-| coverageDetails | String |
-| exclusions | String |
+| Language | Java 21 |
+| Framework | Spring Boot 4.2.0 |
+| Build | Maven Wrapper 3.10.2 |
+| Database | PostgreSQL |
+| Migrations | Flyway |
+| Object storage | MinIO or another S3-compatible service |
+| OCR | Tesseract |
+| PDF processing | Apache PDFBox |
+| Authentication | Spring Security OAuth2 Resource Server, JWT HS256 |
+| AI extraction | FixForward AI Service |
+| Container | Docker, multi-stage build |
+| CI | GitHub Actions |
 
-### Validation rules
+## Responsibilities and architecture
 
-- Dates must use ISO `yyyy-MM-dd` format.
-- Purchase price must be a valid non-negative decimal.
-- Currency must contain exactly three uppercase letters.
-- A supplied warranty period must be positive.
-- Warranty end date cannot precede warranty start date when both are supplied.
-- Leading and trailing whitespace is removed.
-- Blank optional strings are normalized to null.
-- Partial confirmation is supported. Every field is currently nullable, and no minimum number of populated fields is enforced.
-- Customer corrections are validated independently of AI confidence and OCR evidence.
+The Document Service:
 
-### Persistence and integrity
+- Accepts customer-authenticated document uploads.
+- Validates supported extensions, declared content types, file signatures, and file sizes.
+- Stores file contents in private S3-compatible storage.
+- Stores document metadata and workflow statuses in PostgreSQL.
+- Enforces document ownership using the authenticated JWT `userId` claim.
+- Extracts text from invoice and warranty documents.
+- Requests structured invoice and warranty extraction from AI Service.
+- Stores AI extraction separately from customer-confirmed values.
+- Allows the authenticated customer to review, correct, and confirm extracted information.
 
-- Customer-approved values are stored separately in `confirmed_extraction_json`.
-- The confirmation timestamp is stored in `confirmed_at`.
-- Confirmation data and extraction status are updated atomically.
-- `updated_at` is set to the confirmation timestamp.
-- Original OCR text and AI structured extraction JSON are preserved.
-- A database constraint requires the confirmation payload and timestamp to be both present or both absent.
-- The repository checks document ID, owner ID, expected extraction state and absence of previous confirmation.
+### Document processing flow
 
-### Successful response
+1. A customer uploads an invoice, warranty, or another supported document.
+2. The file is validated and stored in private object storage.
+3. Document metadata is persisted in PostgreSQL.
+4. The customer can retrieve metadata or download the original file.
+5. Invoice or warranty text extraction is performed when requested.
+6. Structured extraction is requested from AI Service after successful OCR.
+7. The customer reviews and submits the approved fields.
+8. Customer-approved values are persisted separately from original OCR text and AI extraction JSON.
 
-Returns `200 OK` with:
+AI extraction is not customer confirmation. A structured extraction remains in `AWAITING_CONFIRMATION` until the customer confirmation endpoint succeeds.
 
-- `documentId`
-- `documentType`
-- `extractionStatus`
-- `confirmedAt`
-- `fields` containing customer-approved values
+## Repository layout
 
-The successful extraction status is `CONFIRMED`.
+```text
+fixforward-document-service/
+├── .github/workflows/document-service-ci.yml
+├── .mvn/wrapper/
+├── docs/API.md
+├── postman/
+│   ├── collections/
+│   ├── environments/
+│   ├── evidence/
+│   └── fixtures/
+├── src/
+│   ├── main/java/
+│   ├── main/resources/
+│   └── test/
+├── .dockerignore
+├── .env.example
+├── Dockerfile
+├── mvnw
+├── mvnw.cmd
+└── pom.xml
+```
 
-### HTTP error responses
+## Prerequisites
 
-| Status | Meaning |
-|---|---|
-| 400 | Invalid fields or unsupported document type |
-| 401 | Missing authentication or invalid JWT user identity |
-| 404 | Document does not exist or does not belong to the authenticated customer |
-| 409 | Document is not awaiting confirmation, AI extraction is unavailable, or confirmation was already completed |
-| 500 | Unexpected confirmation serialization failure |
+For local development:
 
-### Integration boundary
+- Java Development Kit 21.
+- Git.
+- Docker Desktop or another Docker Engine.
+- PostgreSQL.
+- MinIO or another S3-compatible object-storage service.
+- Tesseract OCR for OCR operations.
+- FixForward Identity Service for issuing compatible customer JWTs.
+- FixForward AI Service for structured extraction operations.
 
-K3.13 implements customer confirmation and persistence in Document Service. Propagation of confirmed information into Product Passport remains a separate integration responsibility and must follow the agreed Product Service API contract.
+The default local application port is `8080`, unless overridden through Spring Boot configuration.
+
+The PostgreSQL database and S3 bucket must exist and be accessible before the application is used. Flyway applies the Document Service migrations during application startup.
+
+## Configuration
+
+The application imports an optional `.env` file from the repository root.
+
+Create a local file:
+
+```powershell
+Copy-Item .env.example .env
+notepad .env
+```
+
+Replace all example values before starting the application.
+
+### Environment variables
+
+| Variable | Required | Purpose / default |
+|---|---|---|
+| `DB_URL` | Yes | JDBC URL for the Document Service PostgreSQL database |
+| `DB_USERNAME` | Yes | PostgreSQL username |
+| `DB_PASSWORD` | Yes | PostgreSQL password |
+| `S3_ENDPOINT` | Yes | MinIO or S3-compatible endpoint |
+| `S3_ACCESS_KEY` | Yes | Object-storage access key |
+| `S3_SECRET_KEY` | Yes | Object-storage secret key |
+| `S3_BUCKET` | Yes | Existing private bucket used by Document Service |
+| `S3_REGION` | No | Defaults to `us-east-1` |
+| `JWT_SECRET` | Yes | Base64-encoded HMAC key; decoded key must contain at least 32 bytes |
+| `TESSERACT_PATH` | No | Defaults to `C:/Program Files/Tesseract-OCR/tesseract.exe` in the Windows configuration; Docker sets `/usr/bin/tesseract` |
+| `TESSERACT_LANGUAGE` | No | Defaults to `eng` |
+| `TESSERACT_ENGINE_MODE` | No | Defaults to `1` |
+| `TESSERACT_PAGE_SEGMENTATION_MODE` | No | Defaults to `3` |
+| `TESSERACT_TIMEOUT_SECONDS` | No | Defaults to `60` |
+| `AI_SERVICE_BASE_URL` | No | Defaults to `http://localhost:8084` |
+| `AI_SERVICE_SHARED_TOKEN` | No | Defaults to blank; structured extraction requires a configured token accepted by AI Service |
+
+### Security notes
+
+- `JWT_SECRET` must use the same signing key as Identity Service. Use a secure Base64-encoded key with at least 32 decoded bytes.
+- Never use a public placeholder key as a production signing key.
+- `AI_SERVICE_SHARED_TOKEN` is a local-development service-to-service mechanism. It is not the production service authentication contract.
+- Never commit `.env`, passwords, JWTs, signing keys, storage credentials, or real customer documents.
+- `.env` is excluded by `.gitignore` and `.dockerignore`.
+- `.env.example` contains placeholders only.
+
+## Local development
+
+### Verify Java and Maven
+
+```powershell
+java -version
+.\mvnw.cmd -version
+```
+
+Expected runtime: Java 21 and Maven Wrapper 3.10.2.
+
+### Build and run tests
+
+```powershell
+.\mvnw.cmd clean verify
+```
+
+The PostgreSQL service and required local configuration must be available for the full verification suite.
+
+Optional S3 integration test:
+
+```powershell
+.\mvnw.cmd -Ds3.integration.enabled=true test
+```
+
+The S3 integration test requires a reachable S3-compatible service and a suitable test bucket.
+
+Optional Tesseract integration test (Windows example):
+
+```powershell
+.\mvnw.cmd "-Dtesseract.integration.enabled=true" "-Dfixforward.ocr.test-executable=C:/Program Files/Tesseract-OCR/tesseract.exe" test
+```
+
+The Tesseract integration test requires the executable and English language data. The opt-in integration tests are not both enabled by default.
+
+### Start the service
+
+```powershell
+.\mvnw.cmd spring-boot:run
+```
+
+Default application URL: `http://localhost:8080`.
+
+### Health verification
+
+```powershell
+Invoke-RestMethod -Uri "http://localhost:8080/actuator/health" -Method Get
+```
+
+Expected primary status:
+
+```json
+{
+  "status": "UP"
+}
+```
+
+The health endpoint is accessible without a customer JWT.
+
+## Docker
+
+K3.16 introduced a multi-stage Dockerfile with:
+
+- Java 21 JDK build stage and Java 21 JRE runtime stage.
+- Tesseract OCR and English language data.
+- Non-root `app` runtime user.
+- Application port `8080`.
+- No local `.env` or build output copied into the runtime image.
+
+### Build
+
+Run from the repository root:
+
+```powershell
+docker build -t fixforward-document-service:local .
+```
+
+### Run
+
+The database, S3-compatible storage, and AI Service must be reachable from the container.
+
+When dependencies run directly on the Windows host with Docker Desktop, use `host.docker.internal` instead of `localhost` for host addresses.
+
+Example:
+
+```powershell
+docker run --rm `
+  --name fixforward-document-service `
+  --publish 8080:8080 `
+  --env-file .env `
+  --env DB_URL="jdbc:postgresql://host.docker.internal:5432/fixforward_document_db" `
+  --env S3_ENDPOINT="http://host.docker.internal:9000" `
+  --env AI_SERVICE_BASE_URL="http://host.docker.internal:8084" `
+  fixforward-document-service:local
+```
+
+Adjust the database name, port, storage endpoint, and AI Service address to match your environment. The explicit `--env` values override corresponding values from `--env-file`.
+
+The image sets `TESSERACT_PATH=/usr/bin/tesseract`; do not override it with the Windows executable path in Docker.
+
+If dependencies run in other containers, connect them over a shared Docker network and use their service/container DNS names instead of `localhost`.
+
+Verify:
+
+```powershell
+Invoke-RestMethod -Uri "http://localhost:8080/actuator/health" -Method Get
+```
+
+The Docker image is built for validation and local use. Registry publishing and deployment are outside K3.16.
+
+## GitHub Actions CI
+
+Workflow: `.github/workflows/document-service-ci.yml`.
+
+It runs for pushes to `main` and pull requests targeting `main`. The workflow:
+
+1. Checks out the repository.
+2. Sets up Java 21 and Maven dependency caching.
+3. Starts a disposable PostgreSQL 17 service.
+4. Installs Tesseract and English language data.
+5. Runs Maven `verify` with the Tesseract integration test enabled.
+6. Builds the Docker image.
+7. Verifies the image's non-root user, JAR, and OCR language.
+8. Starts the container and checks `/actuator/health`.
+
+CI uses disposable test-only configuration. S3 integration remains opt-in and is not enabled by this workflow. CI does not publish or deploy the image.
+
+## API reference
+
+See **[docs/API.md](docs/API.md)** for the eight implemented customer-facing endpoints, authentication, ownership rules, parameters, synthetic examples, workflow preconditions, and relevant HTTP status codes.
+
+The repository currently maintains this Markdown reference. A Springdoc-generated OpenAPI or Swagger UI endpoint is not configured in the current Maven project.
+
+## Postman API testing
+
+K3.15 Postman assets are available under `postman/`. Start with [postman/README-K3.15.md](postman/README-K3.15.md).
+
+The collection includes synthetic invoice and warranty fixtures, positive workflows, authentication/ownership checks, and file validation scenarios. Never export or commit live bearer tokens or account credentials.
+
+## Data and integration boundaries
+
+- Document ownership is derived from the verified JWT `userId` claim; clients cannot supply or override it.
+- Metadata and downloads are owner-scoped.
+- File contents are stored in private S3-compatible storage. Storage keys are not public download URLs.
+- `productId` is an optional metadata reference; the upload flow does not call Product Service to validate product ownership.
+- OCR text and AI structured extraction are persisted separately.
+- AI-extracted fields are not customer-approved until the confirmation endpoint succeeds.
+- Customer-approved values are stored separately from original OCR text and AI extraction JSON.
+- Confirmed values are not propagated into Product Passport by this service; that remains a separate integration responsibility.
+
+This documentation describes implemented behavior. It does not claim unimplemented API operations, Product Service ownership checks, production AI authentication, image publishing, or deployment capabilities.
