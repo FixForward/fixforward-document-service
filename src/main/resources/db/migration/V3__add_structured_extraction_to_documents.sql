@@ -1,0 +1,1 @@
+ALTER TABLE documents ADD COLUMN structured_extraction_json TEXT;
