@@ -1,0 +1,184 @@
+name: Document Service CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: document-service-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Maven Tests and Docker Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: fixforward_document_ci
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci-postgres-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d fixforward_document_ci"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      # Disposable PostgreSQL database used only by CI.
+      DB_URL: jdbc:postgresql://localhost:5432/fixforward_document_ci
+      DB_USERNAME: postgres
+      DB_PASSWORD: ci-postgres-password
+
+      # Placeholder S3 configuration.
+      # S3 integration tests remain disabled in this workflow.
+      S3_ENDPOINT: http://127.0.0.1:9000
+      S3_ACCESS_KEY: ci-test-access-key
+      S3_SECRET_KEY: ci-test-secret-key
+      S3_BUCKET: fixforward-ci-test-bucket
+      S3_REGION: us-east-1
+
+      # Base64-encoded 32-byte test-only HMAC key.
+      JWT_SECRET: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+
+      # Test-only service configuration.
+      AI_SERVICE_BASE_URL: http://127.0.0.1:8084
+      AI_SERVICE_SHARED_TOKEN: ci-placeholder-token
+
+      # Linux OCR executable.
+      TESSERACT_PATH: /usr/bin/tesseract
+      TESSERACT_LANGUAGE: eng
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v7
+
+      - name: Set up Java 21 and Maven cache
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Verify Java and Maven
+        run: |
+          java -version
+          chmod +x ./mvnw
+          ./mvnw -version
+
+      - name: Install Tesseract OCR for integration testing
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            tesseract-ocr \
+            tesseract-ocr-eng \
+            fonts-dejavu-core
+
+          tesseract --version
+          tesseract --list-langs
+
+      - name: Run Maven verification and OCR integration test
+        run: |
+          ./mvnw --batch-mode --no-transfer-progress \
+            -Dtesseract.integration.enabled=true \
+            -Dfixforward.ocr.test-executable=/usr/bin/tesseract \
+            verify
+
+      - name: Build Docker image
+        run: |
+          docker build --pull \
+            --tag fixforward-document-service:ci \
+            .
+
+      - name: Verify Docker runtime image
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          image="fixforward-document-service:ci"
+
+          configured_user="$(docker image inspect \
+            --format '{{.Config.User}}' "$image")"
+
+          echo "Configured container user: $configured_user"
+          test "$configured_user" = "app:app"
+
+          uid="$(docker run --rm --entrypoint id "$image" -u)"
+          echo "Runtime UID: $uid"
+          test "$uid" != "0"
+
+          docker run --rm --entrypoint sh "$image" \
+            -c 'test -s /app/app.jar'
+
+          languages="$(docker run --rm \
+            --entrypoint /usr/bin/tesseract \
+            "$image" --list-langs)"
+
+          printf '%s\n' "$languages"
+          printf '%s\n' "$languages" | grep -Fxq 'eng'
+
+          echo "Docker runtime verification passed."
+
+      - name: Start container and check health endpoint
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          container="document-service-ci"
+
+          cleanup() {
+            docker logs "$container" || true
+            docker rm -f "$container" >/dev/null 2>&1 || true
+          }
+
+          trap cleanup EXIT
+
+          docker run --detach \
+            --name "$container" \
+            --network host \
+            --env DB_URL="jdbc:postgresql://localhost:5432/fixforward_document_ci" \
+            --env DB_USERNAME="postgres" \
+            --env DB_PASSWORD="ci-postgres-password" \
+            --env S3_ENDPOINT="http://127.0.0.1:9000" \
+            --env S3_ACCESS_KEY="ci-test-access-key" \
+            --env S3_SECRET_KEY="ci-test-secret-key" \
+            --env S3_BUCKET="fixforward-ci-test-bucket" \
+            --env S3_REGION="us-east-1" \
+            --env JWT_SECRET="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=" \
+            --env AI_SERVICE_BASE_URL="http://127.0.0.1:8084" \
+            --env AI_SERVICE_SHARED_TOKEN="ci-placeholder-token" \
+            --env TESSERACT_PATH="/usr/bin/tesseract" \
+            fixforward-document-service:ci
+
+          healthy=false
+
+          for attempt in $(seq 1 40); do
+            if curl --fail --silent \
+              http://127.0.0.1:8080/actuator/health; then
+              healthy=true
+              break
+            fi
+
+            echo "Waiting for Document Service health endpoint ($attempt/40)..."
+            sleep 3
+          done
+
+          if [ "$healthy" != "true" ]; then
+            echo "Document Service did not become healthy."
+            docker logs "$container" || true
+            exit 1
+          fi
+
+          echo "Document Service health endpoint returned UP."
