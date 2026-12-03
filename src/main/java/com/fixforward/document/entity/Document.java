@@ -83,6 +83,12 @@ public class Document {
     @Column(name = "structured_extraction_json", columnDefinition = "TEXT")
     private String structuredExtractionJson;
 
+    @Column(name = "confirmed_extraction_json", columnDefinition = "TEXT")
+    private String confirmedExtractionJson;
+
+    @Column(name = "confirmed_at")
+    private LocalDateTime confirmedAt;
+
     @NotNull
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
@@ -225,5 +231,21 @@ public class Document {
 
     public void setStructuredExtractionJson(String structuredExtractionJson) {
         this.structuredExtractionJson = structuredExtractionJson;
+    }
+
+    public String getConfirmedExtractionJson() {
+        return confirmedExtractionJson;
+    }
+
+    public void setConfirmedExtractionJson(String confirmedExtractionJson) {
+        this.confirmedExtractionJson = confirmedExtractionJson;
+    }
+
+    public LocalDateTime getConfirmedAt() {
+        return confirmedAt;
+    }
+
+    public void setConfirmedAt(LocalDateTime confirmedAt) {
+        this.confirmedAt = confirmedAt;
     }
 }
