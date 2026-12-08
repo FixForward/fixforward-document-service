@@ -84,7 +84,7 @@ For local development:
 - FixForward Identity Service for issuing compatible customer JWTs.
 - FixForward AI Service for structured extraction operations.
 
-The default local application port is `8080`, unless overridden through Spring Boot configuration.
+The default local application port is `8089`, unless overridden through Spring Boot configuration.
 
 The PostgreSQL database and S3 bucket must exist and be accessible before the application is used. Flyway applies the Document Service migrations during application startup.
 
@@ -113,8 +113,8 @@ Replace all example values before starting the application.
 | `S3_SECRET_KEY` | Yes | Object-storage secret key |
 | `S3_BUCKET` | Yes | Existing private bucket used by Document Service |
 | `S3_REGION` | No | Defaults to `us-east-1` |
-| `JWT_JWKS_URI` | Yes | Identity Service JWKS endpoint; default `http://localhost:8089/oauth2/jwks` |
-| `JWT_ISSUER` | Yes | Expected Identity issuer; default `http://localhost:8089` |
+| `JWT_JWKS_URI` | Yes | Identity Service JWKS endpoint; default `http://localhost:8080/oauth2/jwks` |
+| `JWT_ISSUER` | Yes | Expected Identity issuer; default `http://localhost:8080` |
 | `JWT_AUDIENCE` | Yes | Expected customer API audience; default `fixforward-api` |
 | `JWT_LEGACY_HS256_ENABLED` | No | Defaults to `false`; explicit opt-in only for isolated tests/migration |
 | `JWT_SECRET` | Conditional | Base64 legacy HMAC key; required only when legacy HS256 is enabled |
@@ -202,7 +202,7 @@ K3.16 introduced a multi-stage Dockerfile with:
 - Java 21 JDK build stage and Java 21 JRE runtime stage.
 - Tesseract OCR and English language data.
 - Non-root `app` runtime user.
-- Application port `8080`.
+- Application port `8089`.
 - No local `.env` or build output copied into the runtime image.
 
 ### Build
@@ -224,7 +224,7 @@ Example:
 ```powershell
 docker run --rm `
   --name fixforward-document-service `
-  --publish 8080:8080 `
+  --publish 8089:8089 `
   --env-file .env `
   --env DB_URL="jdbc:postgresql://host.docker.internal:5432/fixforward_document_db" `
   --env S3_ENDPOINT="http://host.docker.internal:9000" `
