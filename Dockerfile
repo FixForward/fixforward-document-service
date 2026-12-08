@@ -61,6 +61,6 @@ COPY --from=build \
 # Run without root privileges.
 USER app:app
 
-EXPOSE 8081
+EXPOSE 8089
 
 ENTRYPOINT ["java", "-jar", "/app/app.jar"]
