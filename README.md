@@ -113,8 +113,8 @@ Replace all example values before starting the application.
 | `S3_SECRET_KEY` | Yes | Object-storage secret key |
 | `S3_BUCKET` | Yes | Existing private bucket used by Document Service |
 | `S3_REGION` | No | Defaults to `us-east-1` |
-| `JWT_JWKS_URI` | Yes | Identity Service JWKS endpoint; default `http://localhost:8080/oauth2/jwks` |
-| `JWT_ISSUER` | Yes | Expected Identity issuer; default `http://localhost:8080` |
+| `JWT_JWKS_URI` | Yes | Identity Service JWKS endpoint; default `http://localhost:8089/oauth2/jwks` |
+| `JWT_ISSUER` | Yes | Expected Identity issuer; default `http://localhost:8089` |
 | `JWT_AUDIENCE` | Yes | Expected customer API audience; default `fixforward-api` |
 | `JWT_LEGACY_HS256_ENABLED` | No | Defaults to `false`; explicit opt-in only for isolated tests/migration |
 | `JWT_SECRET` | Conditional | Base64 legacy HMAC key; required only when legacy HS256 is enabled |
@@ -177,12 +177,12 @@ The Tesseract integration test requires the executable and English language data
 .\mvnw.cmd spring-boot:run
 ```
 
-Default application URL: `http://localhost:8080`.
+Default application URL: `http://localhost:8089`.
 
 ### Health verification
 
 ```powershell
-Invoke-RestMethod -Uri "http://localhost:8080/actuator/health" -Method Get
+Invoke-RestMethod -Uri "http://localhost:8089/actuator/health" -Method Get
 ```
 
 Expected primary status:
@@ -241,7 +241,7 @@ If dependencies run in other containers, connect them over a shared Docker netwo
 Verify:
 
 ```powershell
-Invoke-RestMethod -Uri "http://localhost:8080/actuator/health" -Method Get
+Invoke-RestMethod -Uri "http://localhost:8089/actuator/health" -Method Get
 ```
 
 The Docker image is built for validation and local use. Registry publishing and deployment are outside K3.16.
