@@ -3,6 +3,7 @@ package com.fixforward.document.controller;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
+import java.util.List;
 
 import org.springframework.core.io.InputStreamResource;
 import org.springframework.http.ContentDisposition;
@@ -64,6 +65,15 @@ public class DocumentController {
         return ResponseEntity
                 .status(HttpStatus.CREATED)
                 .body(DocumentUploadResponse.from(document));
+    }
+
+    @GetMapping
+    public ResponseEntity<List<DocumentResponse>> getCustomerDocuments(
+            @AuthenticationPrincipal Jwt jwt) {
+        UUID ownerId = authenticatedOwnerId(jwt);
+        List<DocumentResponse> documents = documentRetrievalService.getDocuments(ownerId)
+                .stream().map(DocumentResponse::from).toList();
+        return ResponseEntity.ok(documents);
     }
 
     @GetMapping("/{documentId}")
