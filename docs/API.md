@@ -70,6 +70,7 @@ MP4 is an accepted upload type, but the current invoice/warranty text-extraction
 |---|---|---|---|---:|
 | Health | GET | `/actuator/health` | Public | 200 |
 | Upload | POST | `/api/v1/documents` | Bearer JWT | 201 |
+| Customer document list | GET | `/api/v1/documents` | Bearer JWT | 200 |
 | Metadata | GET | `/api/v1/documents/{documentId}` | Bearer JWT | 200 |
 | Download | GET | `/api/v1/documents/{documentId}/download` | Bearer JWT | 200 |
 | Invoice text extraction | POST | `/api/v1/documents/{documentId}/extract-text` | Bearer JWT | 200 |
@@ -173,7 +174,17 @@ All identifiers and values above are synthetic examples. The actual response con
 
 ---
 
-## 3. Retrieve document metadata
+## 3. List the authenticated customer's documents
+
+**GET** `/api/v1/documents`
+
+Requires a customer Bearer JWT. The service derives the owner from the verified Identity `userId` claim and returns only that customer's document metadata, newest first. An empty collection returns `[]`. No owner ID is accepted from the client.
+
+### Success — 200 OK
+
+Returns an array of `DocumentResponse` objects, with the same fields as the single-document metadata endpoint.
+
+## 4. Retrieve document metadata
 
 **GET** `/api/v1/documents/{documentId}`
 
@@ -221,7 +232,7 @@ Response DTO: `DocumentResponse`.
 
 ---
 
-## 4. Download original document
+## 5. Download original document
 
 **GET** `/api/v1/documents/{documentId}/download`
 
@@ -261,7 +272,7 @@ The endpoint streams the object from private storage. It does not return a publi
 
 ---
 
-## 5. Extract invoice text
+## 6. Extract invoice text
 
 **POST** `/api/v1/documents/{documentId}/extract-text`
 
@@ -318,7 +329,7 @@ Response DTO: `InvoiceTextExtractionResponse`.
 
 ---
 
-## 6. Extract warranty text
+## 7. Extract warranty text
 
 **POST** `/api/v1/documents/{documentId}/extract-warranty-text`
 
@@ -367,7 +378,7 @@ Response DTO: `WarrantyTextExtractionResponse`.
 
 ---
 
-## 7. Extract structured invoice or warranty data
+## 8. Extract structured invoice or warranty data
 
 **POST** `/api/v1/documents/{documentId}/extract-structured`
 
@@ -503,7 +514,7 @@ A cached extraction that fails stored-result revalidation can return `500 Intern
 
 ---
 
-## 8. Confirm extracted information
+## 9. Confirm extracted information
 
 **POST** `/api/v1/documents/{documentId}/confirm-extraction`
 
