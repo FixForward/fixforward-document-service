@@ -112,7 +112,11 @@ Replace all example values before starting the application.
 | `S3_SECRET_KEY` | Yes | Object-storage secret key |
 | `S3_BUCKET` | Yes | Existing private bucket used by Document Service |
 | `S3_REGION` | No | Defaults to `us-east-1` |
-| `JWT_SECRET` | Yes | Base64-encoded HMAC key; decoded key must contain at least 32 bytes |
+| `JWT_JWKS_URI` | Yes | Identity Service JWKS endpoint; default `http://localhost:8080/oauth2/jwks` |
+| `JWT_ISSUER` | Yes | Expected Identity issuer; default `http://localhost:8080` |
+| `JWT_AUDIENCE` | Yes | Expected customer API audience; default `fixforward-api` |
+| `JWT_LEGACY_HS256_ENABLED` | No | Defaults to `false`; explicit opt-in only for isolated tests/migration |
+| `JWT_SECRET` | Conditional | Base64 legacy HMAC key; required only when legacy HS256 is enabled |
 | `TESSERACT_PATH` | No | Defaults to `C:/Program Files/Tesseract-OCR/tesseract.exe` in the Windows configuration; Docker sets `/usr/bin/tesseract` |
 | `TESSERACT_LANGUAGE` | No | Defaults to `eng` |
 | `TESSERACT_ENGINE_MODE` | No | Defaults to `1` |
@@ -123,7 +127,8 @@ Replace all example values before starting the application.
 
 ### Security notes
 
-- `JWT_SECRET` must use the same signing key as Identity Service. Use a secure Base64-encoded key with at least 32 decoded bytes.
+- Do not copy Identity's private signing key into Document Service. RS256 verification uses the public JWKS endpoint.
+- Keep `JWT_LEGACY_HS256_ENABLED=false` in production. If temporarily enabled for legacy tests, `JWT_SECRET` must be a synthetic Base64-encoded key with at least 32 decoded bytes.
 - Never use a public placeholder key as a production signing key.
 - `AI_SERVICE_SHARED_TOKEN` is a local-development service-to-service mechanism. It is not the production service authentication contract.
 - Never commit `.env`, passwords, JWTs, signing keys, storage credentials, or real customer documents.
