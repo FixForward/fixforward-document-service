@@ -23,6 +23,7 @@ Document management microservice for FixForward. It provides authenticated docum
 
 The Document Service:
 
+- Lists the authenticated customer's documents using an owner-scoped metadata collection endpoint.
 - Accepts customer-authenticated document uploads.
 - Validates supported extensions, declared content types, file signatures, and file sizes.
 - Stores file contents in private S3-compatible storage.
@@ -264,7 +265,7 @@ CI uses disposable test-only configuration. S3 integration remains opt-in and is
 
 ## API reference
 
-See **[docs/API.md](docs/API.md)** for the eight implemented customer-facing endpoints, authentication, ownership rules, parameters, synthetic examples, workflow preconditions, and relevant HTTP status codes.
+See **[docs/API.md](docs/API.md)** for the nine implemented customer-facing endpoints, authentication, ownership rules, parameters, synthetic examples, workflow preconditions, and relevant HTTP status codes.
 
 The repository currently maintains this Markdown reference. A Springdoc-generated OpenAPI or Swagger UI endpoint is not configured in the current Maven project.
 
