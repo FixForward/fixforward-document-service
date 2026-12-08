@@ -7,7 +7,7 @@ This document describes the customer-facing endpoints implemented by the current
 Local default:
 
 ```text
-http://localhost:8080
+http://localhost:8089
 ```
 
 All paths below are relative to the base URL.
@@ -123,7 +123,7 @@ Do not submit `ownerId`; the service derives ownership from the authenticated JW
 ### Example
 
 ```bash
-curl -X POST "http://localhost:8080/api/v1/documents" \
+curl -X POST "http://localhost:8089/api/v1/documents" \
   -H "Authorization: Bearer <customer-jwt>" \
   -F "file=@sample-invoice.txt;type=text/plain" \
   -F "documentType=INVOICE" \
@@ -199,7 +199,7 @@ Requires a bearer JWT.
 ### Example
 
 ```bash
-curl "http://localhost:8080/api/v1/documents/33333333-3333-4333-8333-333333333333" \
+curl "http://localhost:8089/api/v1/documents/33333333-3333-4333-8333-333333333333" \
   -H "Authorization: Bearer <customer-jwt>"
 ```
 
@@ -247,7 +247,7 @@ Requires a bearer JWT.
 ### Example
 
 ```bash
-curl "http://localhost:8080/api/v1/documents/33333333-3333-4333-8333-333333333333/download" \
+curl "http://localhost:8089/api/v1/documents/33333333-3333-4333-8333-333333333333/download" \
   -H "Authorization: Bearer <customer-jwt>" \
   --output downloaded-document
 ```
@@ -288,7 +288,7 @@ Requires a bearer JWT. No request body is required.
 
 ```bash
 curl -X POST \
-  "http://localhost:8080/api/v1/documents/33333333-3333-4333-8333-333333333333/extract-text" \
+  "http://localhost:8089/api/v1/documents/33333333-3333-4333-8333-333333333333/extract-text" \
   -H "Authorization: Bearer <customer-jwt>"
 ```
 
@@ -345,7 +345,7 @@ Requires a bearer JWT. No request body is required.
 
 ```bash
 curl -X POST \
-  "http://localhost:8080/api/v1/documents/44444444-4444-4444-8444-444444444444/extract-warranty-text" \
+  "http://localhost:8089/api/v1/documents/44444444-4444-4444-8444-444444444444/extract-warranty-text" \
   -H "Authorization: Bearer <customer-jwt>"
 ```
 
@@ -394,7 +394,7 @@ Requires a bearer JWT. No request body is required.
 
 ```bash
 curl -X POST \
-  "http://localhost:8080/api/v1/documents/33333333-3333-4333-8333-333333333333/extract-structured" \
+  "http://localhost:8089/api/v1/documents/33333333-3333-4333-8333-333333333333/extract-structured" \
   -H "Authorization: Bearer <customer-jwt>"
 ```
 
