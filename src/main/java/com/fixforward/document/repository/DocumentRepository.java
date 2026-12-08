@@ -2,6 +2,7 @@ package com.fixforward.document.repository;
 
 import java.time.LocalDateTime;
 import java.util.Optional;
+import java.util.List;
 import java.util.UUID;
 
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -13,6 +14,8 @@ import com.fixforward.document.entity.Document;
 import com.fixforward.document.enums.ExtractionStatus;
 
 public interface DocumentRepository extends JpaRepository<Document, UUID> {
+
+    List<Document> findAllByOwnerIdOrderByCreatedAtDesc(UUID ownerId);
 
     Optional<Document> findByIdAndOwnerId(
             UUID documentId,
