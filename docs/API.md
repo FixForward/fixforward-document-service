@@ -20,7 +20,7 @@ All `/api/v1/documents` endpoints require a valid bearer JWT:
 Authorization: Bearer <customer-jwt>
 ```
 
-The service validates JWTs using HS256. `JWT_SECRET` is Base64-decoded; the decoded key must contain at least 32 bytes.
+The service validates Identity-issued RS256 JWT signatures using the configured JWKS endpoint and validates issuer, audience (`fixforward-api`) and standard time claims. It derives customer ownership from the verified `userId` claim and requires the `ROLE_CUSTOMER` authority. Legacy HS256 is disabled by default and is available only through explicit `JWT_LEGACY_HS256_ENABLED=true` for isolated migration/test environments.
 
 The document owner is derived from the UUID-valued `userId` claim in the verified JWT. Clients cannot set or override the owner ID through a request field or URL parameter. Owner-scoped lookups return `404 Not Found` when a document is absent or belongs to another customer.
 
