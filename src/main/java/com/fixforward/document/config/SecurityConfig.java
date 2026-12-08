@@ -45,6 +45,8 @@ public class SecurityConfig {
                     "/actuator/health"
                 ).permitAll()
 
+                .requestMatchers("/api/v1/documents/**").hasAuthority("ROLE_CUSTOMER")
+
                 .anyRequest().authenticated()
             )
 
