@@ -1,6 +1,7 @@
 package com.fixforward.document.service;
 
 import java.util.UUID;
+import java.util.List;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -22,6 +23,10 @@ public class DocumentRetrievalService {
 
         this.documentRepository = documentRepository;
         this.documentStorageService = documentStorageService;
+    }
+
+    public List<Document> getDocuments(UUID ownerId) {
+        return documentRepository.findAllByOwnerIdOrderByCreatedAtDesc(ownerId);
     }
 
     public Document getDocument(
