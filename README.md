@@ -27,7 +27,7 @@ The Document Service:
 - Validates supported extensions, declared content types, file signatures, and file sizes.
 - Stores file contents in private S3-compatible storage.
 - Stores document metadata and workflow statuses in PostgreSQL.
-- Enforces document ownership using the authenticated JWT `userId` claim.
+- Enforces customer-role authorization and document ownership using the Identity-issued RS256 JWT `userId` claim.
 - Extracts text from invoice and warranty documents.
 - Requests structured invoice and warranty extraction from AI Service.
 - Stores AI extraction separately from customer-confirmed values.
