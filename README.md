@@ -14,7 +14,7 @@ Document management microservice for FixForward. It provides authenticated docum
 | Object storage | MinIO or another S3-compatible service |
 | OCR | Tesseract |
 | PDF processing | Apache PDFBox |
-| Authentication | Spring Security OAuth2 Resource Server, JWT HS256 |
+| Authentication | Spring Security OAuth2 Resource Server, Identity RS256/JWKS (legacy HS256 opt-in only) |
 | AI extraction | FixForward AI Service |
 | Container | Docker, multi-stage build |
 | CI | GitHub Actions |
