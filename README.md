@@ -10,7 +10,7 @@ Document management microservice for FixForward. It provides authenticated docum
 | Framework | Spring Boot 4.2.0 |
 | Build | Maven Wrapper 3.10.2 |
 | Database | PostgreSQL |
-| Migrations | Flyway |
+| Database migrations | Flyway |
 | Object storage | MinIO or another S3-compatible service |
 | OCR | Tesseract |
 | PDF processing | Apache PDFBox |
@@ -19,26 +19,26 @@ Document management microservice for FixForward. It provides authenticated docum
 | Container | Docker, multi-stage build |
 | CI | GitHub Actions |
 
-## Responsibilities and architecture
+## Service responsibilities
 
 The Document Service:
 
 - Lists the authenticated customer's documents using an owner-scoped metadata collection endpoint.
 - Accepts customer-authenticated document uploads.
 - Validates supported extensions, declared content types, file signatures, and file sizes.
-- Stores file contents in private S3-compatible storage.
+- Stores file contents in private S3-compatible object storage.
 - Stores document metadata and workflow statuses in PostgreSQL.
 - Enforces customer-role authorization and document ownership using the Identity-issued RS256 JWT `userId` claim.
 - Extracts text from invoice and warranty documents.
 - Requests structured invoice and warranty extraction from AI Service.
-- Stores AI extraction separately from customer-confirmed values.
+- Stores AI extraction separately from the customer's confirmed values.
 - Allows the authenticated customer to review, correct, and confirm extracted information.
 
 ### Document processing flow
 
 1. A customer uploads an invoice, warranty, or another supported document.
 2. The file is validated and stored in private object storage.
-3. Document metadata is persisted in PostgreSQL.
+3. Document metadata is stored in PostgreSQL.
 4. The customer can retrieve metadata or download the original file.
 5. Invoice or warranty text extraction is performed when requested.
 6. Structured extraction is requested from AI Service after successful OCR.
@@ -51,24 +51,33 @@ AI extraction is not customer confirmation. A structured extraction remains in `
 
 ```text
 fixforward-document-service/
-├── .github/workflows/document-service-ci.yml
-├── .mvn/wrapper/
-├── docs/API.md
+├── .github/
+│   └── workflows/
+│       └── document-service-ci.yml
+├── .mvn/
+│   └── wrapper/
+├── docs/
+│   └── API.md
 ├── postman/
 │   ├── collections/
 │   ├── environments/
 │   ├── evidence/
 │   └── fixtures/
 ├── src/
-│   ├── main/java/
-│   ├── main/resources/
+│   ├── main/
+│   │   ├── java/
+│   │   └── resources/
+│   │       ├── application.properties
+│   │       └── db/migration/
 │   └── test/
 ├── .dockerignore
 ├── .env.example
+├── .gitignore
 ├── Dockerfile
 ├── mvnw
 ├── mvnw.cmd
-└── pom.xml
+├── pom.xml
+└── README.md
 ```
 
 ## Prerequisites
