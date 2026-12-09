@@ -50,7 +50,12 @@ jobs:
       S3_BUCKET: fixforward-ci-test-bucket
       S3_REGION: us-east-1
 
-      # Base64-encoded 32-byte test-only HMAC key.
+      # Identity RS256/JWKS defaults are used for production customer tokens.
+      JWT_JWKS_URI: http://127.0.0.1:8080/oauth2/jwks
+      JWT_ISSUER: http://127.0.0.1:8080
+      JWT_AUDIENCE: fixforward-api
+      # Test suite's synthetic HS256 tokens are allowed only in CI.
+      JWT_LEGACY_HS256_ENABLED: 'true'
       JWT_SECRET: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
 
       # Test-only service configuration.
@@ -166,7 +171,7 @@ jobs:
 
           for attempt in $(seq 1 40); do
             if curl --fail --silent \
-              http://127.0.0.1:8080/actuator/health; then
+              http://127.0.0.1:8089/actuator/health; then
               healthy=true
               break
             fi

@@ -14,7 +14,7 @@ Document management microservice for FixForward. It provides authenticated docum
 | Object storage | MinIO or another S3-compatible service |
 | OCR | Tesseract |
 | PDF processing | Apache PDFBox |
-| Authentication | Spring Security OAuth2 Resource Server, JWT HS256 |
+| Authentication | Spring Security OAuth2 Resource Server, Identity RS256/JWKS (legacy HS256 opt-in only) |
 | AI extraction | FixForward AI Service |
 | Container | Docker, multi-stage build |
 | CI | GitHub Actions |
@@ -23,11 +23,12 @@ Document management microservice for FixForward. It provides authenticated docum
 
 The Document Service:
 
+- Lists the authenticated customer's documents using an owner-scoped metadata collection endpoint.
 - Accepts customer-authenticated document uploads.
 - Validates supported extensions, declared content types, file signatures, and file sizes.
 - Stores file contents in private S3-compatible storage.
 - Stores document metadata and workflow statuses in PostgreSQL.
-- Enforces document ownership using the authenticated JWT `userId` claim.
+- Enforces customer-role authorization and document ownership using the Identity-issued RS256 JWT `userId` claim.
 - Extracts text from invoice and warranty documents.
 - Requests structured invoice and warranty extraction from AI Service.
 - Stores AI extraction separately from customer-confirmed values.
@@ -83,7 +84,7 @@ For local development:
 - FixForward Identity Service for issuing compatible customer JWTs.
 - FixForward AI Service for structured extraction operations.
 
-The default local application port is `8080`, unless overridden through Spring Boot configuration.
+The default local application port is `8089`, unless overridden through Spring Boot configuration.
 
 The PostgreSQL database and S3 bucket must exist and be accessible before the application is used. Flyway applies the Document Service migrations during application startup.
 
@@ -112,7 +113,11 @@ Replace all example values before starting the application.
 | `S3_SECRET_KEY` | Yes | Object-storage secret key |
 | `S3_BUCKET` | Yes | Existing private bucket used by Document Service |
 | `S3_REGION` | No | Defaults to `us-east-1` |
-| `JWT_SECRET` | Yes | Base64-encoded HMAC key; decoded key must contain at least 32 bytes |
+| `JWT_JWKS_URI` | Yes | Identity Service JWKS endpoint; default `http://localhost:8080/oauth2/jwks` |
+| `JWT_ISSUER` | Yes | Expected Identity issuer; default `http://localhost:8080` |
+| `JWT_AUDIENCE` | Yes | Expected customer API audience; default `fixforward-api` |
+| `JWT_LEGACY_HS256_ENABLED` | No | Defaults to `false`; explicit opt-in only for isolated tests/migration |
+| `JWT_SECRET` | Conditional | Base64 legacy HMAC key; required only when legacy HS256 is enabled |
 | `TESSERACT_PATH` | No | Defaults to `C:/Program Files/Tesseract-OCR/tesseract.exe` in the Windows configuration; Docker sets `/usr/bin/tesseract` |
 | `TESSERACT_LANGUAGE` | No | Defaults to `eng` |
 | `TESSERACT_ENGINE_MODE` | No | Defaults to `1` |
@@ -123,7 +128,8 @@ Replace all example values before starting the application.
 
 ### Security notes
 
-- `JWT_SECRET` must use the same signing key as Identity Service. Use a secure Base64-encoded key with at least 32 decoded bytes.
+- Do not copy Identity's private signing key into Document Service. RS256 verification uses the public JWKS endpoint.
+- Keep `JWT_LEGACY_HS256_ENABLED=false` in production. If temporarily enabled for legacy tests, `JWT_SECRET` must be a synthetic Base64-encoded key with at least 32 decoded bytes.
 - Never use a public placeholder key as a production signing key.
 - `AI_SERVICE_SHARED_TOKEN` is a local-development service-to-service mechanism. It is not the production service authentication contract.
 - Never commit `.env`, passwords, JWTs, signing keys, storage credentials, or real customer documents.
@@ -171,12 +177,12 @@ The Tesseract integration test requires the executable and English language data
 .\mvnw.cmd spring-boot:run
 ```
 
-Default application URL: `http://localhost:8080`.
+Default application URL: `http://localhost:8089`.
 
 ### Health verification
 
 ```powershell
-Invoke-RestMethod -Uri "http://localhost:8080/actuator/health" -Method Get
+Invoke-RestMethod -Uri "http://localhost:8089/actuator/health" -Method Get
 ```
 
 Expected primary status:
@@ -196,7 +202,7 @@ K3.16 introduced a multi-stage Dockerfile with:
 - Java 21 JDK build stage and Java 21 JRE runtime stage.
 - Tesseract OCR and English language data.
 - Non-root `app` runtime user.
-- Application port `8080`.
+- Application port `8089`.
 - No local `.env` or build output copied into the runtime image.
 
 ### Build
@@ -218,7 +224,7 @@ Example:
 ```powershell
 docker run --rm `
   --name fixforward-document-service `
-  --publish 8080:8080 `
+  --publish 8089:8089 `
   --env-file .env `
   --env DB_URL="jdbc:postgresql://host.docker.internal:5432/fixforward_document_db" `
   --env S3_ENDPOINT="http://host.docker.internal:9000" `
@@ -235,7 +241,7 @@ If dependencies run in other containers, connect them over a shared Docker netwo
 Verify:
 
 ```powershell
-Invoke-RestMethod -Uri "http://localhost:8080/actuator/health" -Method Get
+Invoke-RestMethod -Uri "http://localhost:8089/actuator/health" -Method Get
 ```
 
 The Docker image is built for validation and local use. Registry publishing and deployment are outside K3.16.
@@ -259,7 +265,7 @@ CI uses disposable test-only configuration. S3 integration remains opt-in and is
 
 ## API reference
 
-See **[docs/API.md](docs/API.md)** for the eight implemented customer-facing endpoints, authentication, ownership rules, parameters, synthetic examples, workflow preconditions, and relevant HTTP status codes.
+See **[docs/API.md](docs/API.md)** for the nine implemented customer-facing endpoints, authentication, ownership rules, parameters, synthetic examples, workflow preconditions, and relevant HTTP status codes.
 
 The repository currently maintains this Markdown reference. A Springdoc-generated OpenAPI or Swagger UI endpoint is not configured in the current Maven project.
 

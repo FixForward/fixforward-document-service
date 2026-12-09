@@ -7,7 +7,7 @@ This document describes the customer-facing endpoints implemented by the current
 Local default:
 
 ```text
-http://localhost:8080
+http://localhost:8089
 ```
 
 All paths below are relative to the base URL.
@@ -20,7 +20,7 @@ All `/api/v1/documents` endpoints require a valid bearer JWT:
 Authorization: Bearer <customer-jwt>
 ```
 
-The service validates JWTs using HS256. `JWT_SECRET` is Base64-decoded; the decoded key must contain at least 32 bytes.
+The service validates Identity-issued RS256 JWT signatures using the configured JWKS endpoint and validates issuer, audience (`fixforward-api`) and standard time claims. It derives customer ownership from the verified `userId` claim and requires the `ROLE_CUSTOMER` authority. Legacy HS256 is disabled by default and is available only through explicit `JWT_LEGACY_HS256_ENABLED=true` for isolated migration/test environments.
 
 The document owner is derived from the UUID-valued `userId` claim in the verified JWT. Clients cannot set or override the owner ID through a request field or URL parameter. Owner-scoped lookups return `404 Not Found` when a document is absent or belongs to another customer.
 
@@ -70,6 +70,7 @@ MP4 is an accepted upload type, but the current invoice/warranty text-extraction
 |---|---|---|---|---:|
 | Health | GET | `/actuator/health` | Public | 200 |
 | Upload | POST | `/api/v1/documents` | Bearer JWT | 201 |
+| Customer document list | GET | `/api/v1/documents` | Bearer JWT | 200 |
 | Metadata | GET | `/api/v1/documents/{documentId}` | Bearer JWT | 200 |
 | Download | GET | `/api/v1/documents/{documentId}/download` | Bearer JWT | 200 |
 | Invoice text extraction | POST | `/api/v1/documents/{documentId}/extract-text` | Bearer JWT | 200 |
@@ -122,7 +123,7 @@ Do not submit `ownerId`; the service derives ownership from the authenticated JW
 ### Example
 
 ```bash
-curl -X POST "http://localhost:8080/api/v1/documents" \
+curl -X POST "http://localhost:8089/api/v1/documents" \
   -H "Authorization: Bearer <customer-jwt>" \
   -F "file=@sample-invoice.txt;type=text/plain" \
   -F "documentType=INVOICE" \
@@ -173,7 +174,17 @@ All identifiers and values above are synthetic examples. The actual response con
 
 ---
 
-## 3. Retrieve document metadata
+## 3. List the authenticated customer's documents
+
+**GET** `/api/v1/documents`
+
+Requires a customer Bearer JWT. The service derives the owner from the verified Identity `userId` claim and returns only that customer's document metadata, newest first. An empty collection returns `[]`. No owner ID is accepted from the client.
+
+### Success — 200 OK
+
+Returns an array of `DocumentResponse` objects, with the same fields as the single-document metadata endpoint.
+
+## 4. Retrieve document metadata
 
 **GET** `/api/v1/documents/{documentId}`
 
@@ -188,7 +199,7 @@ Requires a bearer JWT.
 ### Example
 
 ```bash
-curl "http://localhost:8080/api/v1/documents/33333333-3333-4333-8333-333333333333" \
+curl "http://localhost:8089/api/v1/documents/33333333-3333-4333-8333-333333333333" \
   -H "Authorization: Bearer <customer-jwt>"
 ```
 
@@ -221,7 +232,7 @@ Response DTO: `DocumentResponse`.
 
 ---
 
-## 4. Download original document
+## 5. Download original document
 
 **GET** `/api/v1/documents/{documentId}/download`
 
@@ -236,7 +247,7 @@ Requires a bearer JWT.
 ### Example
 
 ```bash
-curl "http://localhost:8080/api/v1/documents/33333333-3333-4333-8333-333333333333/download" \
+curl "http://localhost:8089/api/v1/documents/33333333-3333-4333-8333-333333333333/download" \
   -H "Authorization: Bearer <customer-jwt>" \
   --output downloaded-document
 ```
@@ -261,7 +272,7 @@ The endpoint streams the object from private storage. It does not return a publi
 
 ---
 
-## 5. Extract invoice text
+## 6. Extract invoice text
 
 **POST** `/api/v1/documents/{documentId}/extract-text`
 
@@ -277,7 +288,7 @@ Requires a bearer JWT. No request body is required.
 
 ```bash
 curl -X POST \
-  "http://localhost:8080/api/v1/documents/33333333-3333-4333-8333-333333333333/extract-text" \
+  "http://localhost:8089/api/v1/documents/33333333-3333-4333-8333-333333333333/extract-text" \
   -H "Authorization: Bearer <customer-jwt>"
 ```
 
@@ -318,7 +329,7 @@ Response DTO: `InvoiceTextExtractionResponse`.
 
 ---
 
-## 6. Extract warranty text
+## 7. Extract warranty text
 
 **POST** `/api/v1/documents/{documentId}/extract-warranty-text`
 
@@ -334,7 +345,7 @@ Requires a bearer JWT. No request body is required.
 
 ```bash
 curl -X POST \
-  "http://localhost:8080/api/v1/documents/44444444-4444-4444-8444-444444444444/extract-warranty-text" \
+  "http://localhost:8089/api/v1/documents/44444444-4444-4444-8444-444444444444/extract-warranty-text" \
   -H "Authorization: Bearer <customer-jwt>"
 ```
 
@@ -367,7 +378,7 @@ Response DTO: `WarrantyTextExtractionResponse`.
 
 ---
 
-## 7. Extract structured invoice or warranty data
+## 8. Extract structured invoice or warranty data
 
 **POST** `/api/v1/documents/{documentId}/extract-structured`
 
@@ -383,7 +394,7 @@ Requires a bearer JWT. No request body is required.
 
 ```bash
 curl -X POST \
-  "http://localhost:8080/api/v1/documents/33333333-3333-4333-8333-333333333333/extract-structured" \
+  "http://localhost:8089/api/v1/documents/33333333-3333-4333-8333-333333333333/extract-structured" \
   -H "Authorization: Bearer <customer-jwt>"
 ```
 
@@ -503,7 +514,7 @@ A cached extraction that fails stored-result revalidation can return `500 Intern
 
 ---
 
-## 8. Confirm extracted information
+## 9. Confirm extracted information
 
 **POST** `/api/v1/documents/{documentId}/confirm-extraction`
 
