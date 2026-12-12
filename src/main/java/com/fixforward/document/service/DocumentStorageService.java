@@ -8,7 +8,7 @@ import java.nio.file.Path;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.beans.factory.annotation.Autowired;
 import java.time.Duration;
-import software.amazon.awssdk.services.s3.model.GetObjectPresignRequest;
+import software.amazon.awssdk.services.s3.presigner.model.GetObjectPresignRequest;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
