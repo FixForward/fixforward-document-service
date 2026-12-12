@@ -46,7 +46,7 @@ public class SecurityConfig {
                 ).permitAll()
 
                 .requestMatchers("/api/v1/documents/**").hasAuthority("ROLE_CUSTOMER")
-
+                .requestMatchers("/internal/v1/**").denyAll()
                 .anyRequest().authenticated()
             )
 
