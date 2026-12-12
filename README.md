@@ -287,3 +287,8 @@ The collection includes synthetic invoice and warranty fixtures, positive workfl
 - Confirmed values are not propagated into Product Passport by this service; that remains a separate integration responsibility.
 
 This documentation describes implemented behavior. It does not claim unimplemented API operations, Product Service ownership checks, production AI authentication, image publishing, or deployment capabilities.
+
+
+## Provider repair attachment previews (R9)
+
+Matching Service may call `GET /internal/v1/documents/{documentId}/provider-preview` using an RS256 machine token with `SCOPE_matching.read`. Only completed `REPAIR_PHOTO` and `REPAIR_VIDEO` documents are eligible. The response contains safe document metadata and a five-minute S3 presigned GET URL; it never returns owner/customer identity. Matching Service must first verify that the authenticated provider is a persisted candidate for the repair request and only request previews for attachment IDs in that request's internal snapshot. Configure `OAUTH2_RESOURCE_SERVER_ENABLED=true`, Identity JWKS/issuer/internal audience, and `S3_PRESIGNED_ENDPOINT` to a browser-reachable S3/MinIO endpoint. The endpoint is internal and must not be exposed as an unrestricted public provider document lookup.
