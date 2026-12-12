@@ -51,8 +51,7 @@ jobs:
       DB_USERNAME: postgres
       DB_PASSWORD: ci-postgres-password
 
-      # Placeholder S3 configuration.
-      # S3 integration tests remain disabled in this workflow.
+      # Disposable LocalStack S3 configuration for integration tests.
       S3_ENDPOINT: http://127.0.0.1:4566
       S3_ACCESS_KEY: fixforward-ci-access
       S3_SECRET_KEY: fixforward-ci-secret
@@ -103,7 +102,7 @@ jobs:
           tesseract --version
           tesseract --list-langs
 
-      - name: Prepare MinIO bucket for S3 integration tests
+      - name: Prepare LocalStack S3 bucket for integration tests
         shell: bash
         run: |
           set -euo pipefail
