@@ -113,12 +113,12 @@ jobs:
             fi
             sleep 2
           done
-          docker run --rm --network host \
-            --env AWS_ACCESS_KEY_ID=fixforward-ci-access \
-            --env AWS_SECRET_ACCESS_KEY=fixforward-ci-secret \
-            --env AWS_DEFAULT_REGION=us-east-1 \
-            amazon/aws-cli:2 \
-            --endpoint-url=http://127.0.0.1:4566 s3 mb s3://fixforward-ci-test-bucket
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends awscli
+          AWS_ACCESS_KEY_ID=fixforward-ci-access \
+          AWS_SECRET_ACCESS_KEY=fixforward-ci-secret \
+          AWS_DEFAULT_REGION=us-east-1 \
+            aws --endpoint-url=http://127.0.0.1:4566 s3 mb s3://fixforward-ci-test-bucket
 
       - name: Run Maven verification, OCR, and S3 integration tests
         run: |
