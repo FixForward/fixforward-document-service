@@ -30,11 +30,6 @@ jobs:
         ports:
           - 9000:9000
           - 9001:9001
-        options: >-
-          --health-cmd "curl -f http://localhost:9000/minio/health/live || exit 1"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 10
         command: server /data --console-address ":9001"
       postgres:
         image: postgres:17
@@ -118,10 +113,8 @@ jobs:
             fi
             sleep 2
           done
-          docker run --rm --network host minio/mc:latest \
-            alias set ci http://127.0.0.1:9000 fixforward-ci-access fixforward-ci-secret
-          docker run --rm --network host minio/mc:latest \
-            mb --ignore-existing ci/fixforward-ci-test-bucket
+          docker run --rm --network host --entrypoint /bin/sh minio/mc:latest -c \
+            'mc alias set ci http://127.0.0.1:9000 fixforward-ci-access fixforward-ci-secret && mc mb --ignore-existing ci/fixforward-ci-test-bucket'
 
       - name: Run Maven verification, OCR, and S3 integration tests
         run: |
