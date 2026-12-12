@@ -23,7 +23,7 @@ jobs:
 
     services:
       minio:
-        image: minio/minio:latest
+        image: quay.io/minio/minio:latest
         env:
           MINIO_ROOT_USER: fixforward-ci-access
           MINIO_ROOT_PASSWORD: fixforward-ci-secret
@@ -113,7 +113,7 @@ jobs:
             fi
             sleep 2
           done
-          docker run --rm --network host --entrypoint /bin/sh minio/mc:latest -c \
+          docker run --rm --network host --entrypoint /bin/sh quay.io/minio/mc:latest -c \
             'mc alias set ci http://127.0.0.1:9000 fixforward-ci-access fixforward-ci-secret && mc mb --ignore-existing ci/fixforward-ci-test-bucket'
 
       - name: Run Maven verification, OCR, and S3 integration tests
