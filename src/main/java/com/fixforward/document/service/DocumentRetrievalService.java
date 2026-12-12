@@ -2,12 +2,16 @@ package com.fixforward.document.service;
 
 import java.util.UUID;
 import java.util.List;
+import java.time.Duration;
+import java.time.Instant;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.fixforward.document.entity.Document;
+import com.fixforward.document.dto.ProviderDocumentPreviewResponse;
+import com.fixforward.document.enums.DocumentType;
 import com.fixforward.document.enums.UploadStatus;
 import com.fixforward.document.repository.DocumentRepository;
 
@@ -39,6 +43,27 @@ public class DocumentRetrievalService {
                         HttpStatus.NOT_FOUND,
                         "Document not found"
                 ));
+    }
+
+    public ProviderDocumentPreviewResponse getProviderPreview(UUID documentId) {
+        Document document = documentRepository.findById(documentId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Document not found"));
+        boolean supportedType = document.getDocumentType() == DocumentType.REPAIR_PHOTO
+                || document.getDocumentType() == DocumentType.REPAIR_VIDEO;
+        if (!supportedType) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Only repair photos and videos can be shared with eligible providers");
+        }
+        if (document.getUploadStatus() != UploadStatus.COMPLETED) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Document is not available for preview");
+        }
+        Duration validity = Duration.ofMinutes(5);
+        Instant expiresAt = Instant.now().plus(validity);
+        String previewUrl = documentStorageService.createPresignedDownloadUrl(
+                document.getStorageKey(), validity);
+        return new ProviderDocumentPreviewResponse(
+                document.getId(), document.getDocumentType(), document.getOriginalFileName(),
+                document.getContentType(), document.getFileSize(), previewUrl, expiresAt);
     }
 
     public DocumentDownload downloadDocument(
