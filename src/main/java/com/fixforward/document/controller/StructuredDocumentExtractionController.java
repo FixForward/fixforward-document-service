@@ -7,6 +7,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
@@ -28,7 +29,8 @@ public class StructuredDocumentExtractionController {
     @PostMapping("/{documentId}/extract-structured")
     public DocumentStructuredExtractionResponse extractStructured(
             @PathVariable("documentId") UUID documentId,
-            @AuthenticationPrincipal Jwt jwt) {
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestHeader(name = "X-Correlation-ID", required = false) String suppliedCorrelationId) {
         if (jwt == null) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authentication is required.");
         }
@@ -44,6 +46,19 @@ public class StructuredDocumentExtractionController {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authenticated user ID is invalid.");
         }
 
-        return extractionService.extractStructured(documentId, ownerId);
+        String correlationId = suppliedCorrelationId;
+        if (correlationId == null || correlationId.isBlank()) {
+            correlationId = UUID.randomUUID().toString();
+        }
+        if (correlationId.length() > 128 || !correlationId.matches("[\\x21-\\x7E]+")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "X-Correlation-ID is invalid.");
+        }
+        UUID correlationUuid;
+        try {
+            correlationUuid = UUID.fromString(correlationId);
+        } catch (IllegalArgumentException ignored) {
+            correlationUuid = UUID.nameUUIDFromBytes(correlationId.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        }
+        return extractionService.extractStructured(documentId, ownerId, correlationUuid);
     }
 }
