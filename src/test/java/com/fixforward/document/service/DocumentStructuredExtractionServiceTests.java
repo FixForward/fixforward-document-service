@@ -102,6 +102,27 @@ class DocumentStructuredExtractionServiceTests {
     }
 
     @Test
+    void extractionTextOverOneMiBIsRejectedBeforeAiCall() {
+        document.setExtractedText("x".repeat(1_048_577));
+        ResponseStatusException exception = assertThrows(ResponseStatusException.class,
+                () -> service.extractStructured(documentId, ownerId));
+        assertEquals(HttpStatus.PAYLOAD_TOO_LARGE, exception.getStatusCode());
+        verifyNoInteractions(aiClient);
+    }
+
+    @Test
+    void callerCorrelationIdIsForwardedToAiClient() {
+        String correlationId = "trace-123";
+        when(aiClient.extract(any(AiDocumentExtractionRequest.class), org.mockito.ArgumentMatchers.eq(correlationId)))
+                .thenReturn(validResponse(DocumentType.INVOICE));
+
+        service.extractStructured(documentId, ownerId, correlationId);
+
+        verify(aiClient).extract(any(AiDocumentExtractionRequest.class),
+                org.mockito.ArgumentMatchers.eq(correlationId));
+    }
+
+    @Test
     void differentOwnerIsRejectedBeforeAiCall() {
         when(repository.findByIdAndOwnerId(documentId, ownerId)).thenReturn(Optional.empty());
         ResponseStatusException exception = assertThrows(ResponseStatusException.class,
