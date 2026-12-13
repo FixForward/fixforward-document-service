@@ -26,6 +26,11 @@ public class StructuredDocumentExtractionController {
         this.extractionService = extractionService;
     }
 
+    /** Compatibility helper for direct callers using the original two-argument signature. */
+    public DocumentStructuredExtractionResponse extractStructured(UUID documentId, Jwt jwt) {
+        return extractStructured(documentId, jwt, null);
+    }
+
     @PostMapping("/{documentId}/extract-structured")
     public DocumentStructuredExtractionResponse extractStructured(
             @PathVariable("documentId") UUID documentId,
