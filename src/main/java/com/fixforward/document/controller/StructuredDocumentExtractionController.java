@@ -53,7 +53,7 @@ public class StructuredDocumentExtractionController {
 
         String correlationId = suppliedCorrelationId;
         if (correlationId == null || correlationId.isBlank()) {
-            correlationId = UUID.randomUUID().toString();
+            return extractionService.extractStructured(documentId, ownerId);
         }
         if (correlationId.length() > 128 || !correlationId.matches("[\\x21-\\x7E]+")) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "X-Correlation-ID is invalid.");
