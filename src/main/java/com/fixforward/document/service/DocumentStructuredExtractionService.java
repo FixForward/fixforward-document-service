@@ -55,11 +55,11 @@ public class DocumentStructuredExtractionService {
     }
 
     public DocumentStructuredExtractionResponse extractStructured(UUID documentId, UUID ownerId) {
-        return extractStructured(documentId, ownerId, UUID.randomUUID());
+        return extractStructured(documentId, ownerId, UUID.randomUUID().toString());
     }
 
     public DocumentStructuredExtractionResponse extractStructured(
-            UUID documentId, UUID ownerId, UUID correlationId) {
+            UUID documentId, UUID ownerId, String correlationId) {
         Document document = repository.findByIdAndOwnerId(documentId, ownerId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Document not found"));
 
@@ -101,7 +101,7 @@ public class DocumentStructuredExtractionService {
         repository.save(document);
 
         try {
-            AiDocumentExtractionResponse aiResponse = aiClient.extract(request, correlationId.toString());
+            AiDocumentExtractionResponse aiResponse = aiClient.extract(request, correlationId);
             responseValidator.validate(aiResponse, request);
 
             String structuredJson = jsonMapper.writeValueAsString(aiResponse);
