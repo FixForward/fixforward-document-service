@@ -292,3 +292,9 @@ This documentation describes implemented behavior. It does not claim unimplement
 ## Provider repair attachment previews (R9)
 
 Matching Service may call `GET /internal/v1/documents/{documentId}/provider-preview` using an RS256 machine token with `SCOPE_matching.read`. Only completed `REPAIR_PHOTO` and `REPAIR_VIDEO` documents are eligible. The response contains safe document metadata and a five-minute S3 presigned GET URL; it never returns owner/customer identity. Matching Service must first verify that the authenticated provider is a persisted candidate for the repair request and only request previews for attachment IDs in that request's internal snapshot. Configure `OAUTH2_RESOURCE_SERVER_ENABLED=true`, Identity JWKS/issuer/internal audience, and `S3_PRESIGNED_ENDPOINT` to a browser-reachable S3/MinIO endpoint. The endpoint is internal and must not be exposed as an unrestricted public provider document lookup.
+
+## Document Service → AI Service authentication and limits
+
+Structured extraction calls AI Service with Identity-issued OAuth2 client credentials. Configure `DOCUMENT_OAUTH2_CLIENT_ID` and `DOCUMENT_OAUTH2_CLIENT_SECRET` to match Identity's registered `document-service` client, grant only the `document.extract` scope, and set `IDENTITY_TOKEN_URI` when the Identity token endpoint is not `http://localhost:8080/oauth2/token`. Keep the client secret in the local secret store or deployment environment; never commit it.
+
+The client sends `Authorization: Bearer`, `Idempotency-Key`, and `X-Correlation-ID` headers to `POST /api/v1/document-extractions`. The idempotency key is SHA-256 over the document ID, document type, and OCR-text digest. OCR text is limited to 1 MiB; AI calls have a 5-second connection timeout, 30-second read timeout, and one retry for network or 5xx failures. No OCR text or credentials are logged.
