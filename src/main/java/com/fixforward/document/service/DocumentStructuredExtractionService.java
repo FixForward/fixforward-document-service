@@ -55,7 +55,7 @@ public class DocumentStructuredExtractionService {
     }
 
     public DocumentStructuredExtractionResponse extractStructured(UUID documentId, UUID ownerId) {
-        return extractStructured(documentId, ownerId, UUID.randomUUID().toString());
+        return extractStructured(documentId, ownerId, null);
     }
 
     public DocumentStructuredExtractionResponse extractStructured(
@@ -101,7 +101,9 @@ public class DocumentStructuredExtractionService {
         repository.save(document);
 
         try {
-            AiDocumentExtractionResponse aiResponse = aiClient.extract(request, correlationId);
+            AiDocumentExtractionResponse aiResponse = correlationId == null
+                    ? aiClient.extract(request)
+                    : aiClient.extract(request, correlationId);
             responseValidator.validate(aiResponse, request);
 
             String structuredJson = jsonMapper.writeValueAsString(aiResponse);
