@@ -14,6 +14,7 @@ import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.security.oauth2.client.OAuth2AuthorizeRequest;
 import org.springframework.security.oauth2.client.OAuth2AuthorizedClient;
 import org.springframework.security.oauth2.client.OAuth2AuthorizedClientManager;
+import org.springframework.security.oauth2.core.OAuth2AuthorizationException;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 import org.springframework.web.client.ResourceAccessException;
@@ -56,10 +57,16 @@ public class AiDocumentExtractionClient {
     }
 
     public AiDocumentExtractionResponse extract(AiDocumentExtractionRequest request, String correlationId) {
-        OAuth2AuthorizedClient client = authorizedClientManager.authorize(
-                OAuth2AuthorizeRequest.withClientRegistrationId(REGISTRATION_ID)
-                        .principal(SERVICE_PRINCIPAL)
-                        .build());
+        final OAuth2AuthorizedClient client;
+        try {
+            client = authorizedClientManager.authorize(
+                    OAuth2AuthorizeRequest.withClientRegistrationId(REGISTRATION_ID)
+                            .principal(SERVICE_PRINCIPAL)
+                            .build());
+        } catch (OAuth2AuthorizationException exception) {
+            throw new AiServiceCallException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "AI Service OAuth2 token could not be acquired.", exception);
+        }
         if (client == null || client.getAccessToken() == null
                 || !StringUtils.hasText(client.getAccessToken().getTokenValue())) {
             throw new AiServiceCallException(HttpStatus.SERVICE_UNAVAILABLE,
