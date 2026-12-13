@@ -53,12 +53,6 @@ public class StructuredDocumentExtractionController {
         if (correlationId.length() > 128 || !correlationId.matches("[\\x21-\\x7E]+")) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "X-Correlation-ID is invalid.");
         }
-        UUID correlationUuid;
-        try {
-            correlationUuid = UUID.fromString(correlationId);
-        } catch (IllegalArgumentException ignored) {
-            correlationUuid = UUID.nameUUIDFromBytes(correlationId.getBytes(java.nio.charset.StandardCharsets.UTF_8));
-        }
-        return extractionService.extractStructured(documentId, ownerId, correlationUuid);
+        return extractionService.extractStructured(documentId, ownerId, correlationId);
     }
 }
