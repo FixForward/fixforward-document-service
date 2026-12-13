@@ -1,7 +1,10 @@
 package com.fixforward.document.service;
 
+import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -27,19 +30,36 @@ public class DocumentStructuredExtractionService {
     private final AiDocumentExtractionClient aiClient;
     private final AiDocumentExtractionResponseValidator responseValidator;
     private final JsonMapper jsonMapper;
+    private final int maxExtractedTextBytes;
 
     public DocumentStructuredExtractionService(
             DocumentRepository repository,
             AiDocumentExtractionClient aiClient,
             AiDocumentExtractionResponseValidator responseValidator,
             JsonMapper jsonMapper) {
+        this(repository, aiClient, responseValidator, jsonMapper, 1_048_576);
+    }
+
+    @Autowired
+    public DocumentStructuredExtractionService(
+            DocumentRepository repository,
+            AiDocumentExtractionClient aiClient,
+            AiDocumentExtractionResponseValidator responseValidator,
+            JsonMapper jsonMapper,
+            @Value("${fixforward.ai.max-extracted-text-bytes:1048576}") int maxExtractedTextBytes) {
         this.repository = repository;
         this.aiClient = aiClient;
         this.responseValidator = responseValidator;
         this.jsonMapper = jsonMapper;
+        this.maxExtractedTextBytes = maxExtractedTextBytes;
     }
 
     public DocumentStructuredExtractionResponse extractStructured(UUID documentId, UUID ownerId) {
+        return extractStructured(documentId, ownerId, UUID.randomUUID());
+    }
+
+    public DocumentStructuredExtractionResponse extractStructured(
+            UUID documentId, UUID ownerId, UUID correlationId) {
         Document document = repository.findByIdAndOwnerId(documentId, ownerId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Document not found"));
 
@@ -55,6 +75,10 @@ public class DocumentStructuredExtractionService {
                 || document.getExtractedText() == null || document.getExtractedText().isBlank()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "OCR text must be successfully extracted before structured extraction.");
+        }
+        if (document.getExtractedText().getBytes(StandardCharsets.UTF_8).length > maxExtractedTextBytes) {
+            throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE,
+                    "OCR text exceeds the 1 MiB structured-extraction limit.");
         }
         if (document.getExtractionStatus() == ExtractionStatus.PROCESSING) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Structured extraction is already processing.");
@@ -77,7 +101,7 @@ public class DocumentStructuredExtractionService {
         repository.save(document);
 
         try {
-            AiDocumentExtractionResponse aiResponse = aiClient.extract(request);
+            AiDocumentExtractionResponse aiResponse = aiClient.extract(request, correlationId.toString());
             responseValidator.validate(aiResponse, request);
 
             String structuredJson = jsonMapper.writeValueAsString(aiResponse);
