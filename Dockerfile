@@ -41,6 +41,7 @@ RUN apt-get update \
         tesseract-ocr \
         tesseract-ocr-eng \
         fontconfig \
+        curl \
         fonts-dejavu-core \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --system app \
@@ -62,5 +63,8 @@ COPY --from=build \
 USER app:app
 
 EXPOSE 8089
+
+HEALTHCHECK --interval=15s --timeout=5s --start-period=60s --retries=6 \
+    CMD curl --fail --silent http://localhost:8089/actuator/health || exit 1
 
 ENTRYPOINT ["java", "-jar", "/app/app.jar"]
